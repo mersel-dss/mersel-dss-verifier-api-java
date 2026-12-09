@@ -7,6 +7,19 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+> **Canlı ortam notu:** Bu sürüm doğrulama kararlarını değiştirmez. TÜBİTAK örnek
+> paketinde (371 dosya, RootA–D, canlı politika) Java 8 / 21 ve tek / çift Bouncy Castle
+> ile yanıtlar, zaman damgaları ve rastgele kimlikler dışında birebir aynıdır.
+
+### Changed
+- Docker imajı Java 21 ile çalışır (`eclipse-temurin:21-jre`); jar Java 8 hedefli kalır,
+  `java -jar` ile Java 8'de çalışmaya devam eder. JVM G1 kullanır ve boşta 60 sn'de bir
+  periyodik GC yapar (`G1PeriodicGCInterval`, `Min/MaxHeapFreeRatio=10/30`): büyük
+  belgelerden sonra büyüyen heap, yük bitince işletim sistemine geri verilir. Java 8'de
+  JVM 100m CPU isteğinden 1 çekirdek görüp SerialGC seçiyor, heap'i boşta hiç
+  küçültmüyordu. Heap tükenirse JVM kapanır (`ExitOnOutOfMemoryError`), Kubernetes
+  yeniden başlatır. CI testleri JDK 8 ve 21'de koşar.
+
 ### Fixed
 - Bouncy Castle iki sürümle paketleniyordu: pom'daki `bcprov-jdk15on` / `bcpkix-jdk15on`
   1.70 ile DSS 6.3'ün getirdiği `*-jdk18on` 1.81 aynı sınıfları taşıyor, jar'da önce
@@ -14,6 +27,8 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
   zaman damgası ayrıştırması 1.70 sınıflarıyla çalışıyor, sonraki güvenlik düzeltmeleri
   (ör. CVE-2024-29857) devreye girmiyordu. `jdk15on` bağımlılıkları kaldırıldı; yalnız
   DSS'in Bouncy Castle sürümü kalır.
+- `java` süreci `sh -c` altında çalıştığı için SIGTERM'i almıyor, kapanışta
+  `terminationGracePeriodSeconds` sonunda öldürülüyordu: `exec java`.
 
 ## [1.3.2] - 2026-10-16
 
