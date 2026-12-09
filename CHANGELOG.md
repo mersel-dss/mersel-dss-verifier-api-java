@@ -7,6 +7,8 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
 > **Canlı ortam notu:** Bu sürüm doğrulama kararlarını değiştirmez. TÜBİTAK örnek
 > paketinde (371 dosya, RootA–D, canlı politika) Java 8 / 21 ve tek / çift Bouncy Castle
 > ile yanıtlar, zaman damgaları ve rastgele kimlikler dışında birebir aynıdır.
