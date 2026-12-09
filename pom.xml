@@ -204,18 +204,10 @@
             <version>3.0.5</version>
         </dependency>
 
-        <!-- BouncyCastle -->
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcprov-jdk15on</artifactId>
-            <version>1.70</version>
-        </dependency>
-        
-        <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcpkix-jdk15on</artifactId>
-            <version>1.70</version>
-        </dependency>
+        <!--
+             BouncyCastle: DSS'in getirdiği bcprov/bcpkix-jdk18on kullanılır, sürümü DSS'le değişir.
+             *-jdk15on eklenmez: aynı sınıfları taşır ve sınıf yolunda önce gelen eski sürüm yüklenir.
+        -->
 
         <!-- Apache HttpClient -->
         <dependency>
