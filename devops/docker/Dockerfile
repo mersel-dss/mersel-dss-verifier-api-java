@@ -16,8 +16,8 @@ COPY src ./src
 # Build application
 RUN mvn clean package -DskipTests -B
 
-# Stage 2: Runtime
-FROM eclipse-temurin:8-jre
+# Stage 2: Runtime (jar Java 8 hedefli kalır; çalışma zamanı Java 21)
+FROM eclipse-temurin:21-jre
 
 LABEL maintainer="Mersel <info@mersel.io>"
 LABEL description="Mersel DSS Verify API - Dijital İmza Doğrulama Servisi"
@@ -62,6 +62,7 @@ ENV SERVER_PORT=8086 \
     JAVA_OPTS="-Xmx512m -Xms256m" \
     SPRING_PROFILES_ACTIVE=production
 
-# Run application
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -Djava.security.egd=file:/dev/./urandom -jar /app/app.jar"]
+# Run application. G1 boşta periyodik GC yapar ve kullanılmayan heap'i işletim sistemine geri verir;
+# $JAVA_OPTS sonra gelir, bu bayrakları ezebilir. exec: SIGTERM doğrudan JVM'e ulaşır.
+ENTRYPOINT ["sh", "-c", "exec java -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+ExitOnOutOfMemoryError $JAVA_OPTS -Djava.security.egd=file:/dev/./urandom -jar /app/app.jar"]
 
