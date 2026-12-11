@@ -66,7 +66,7 @@ public class KamuSMXmlDepoOfflineResolver extends AbstractKamuSMXmlDepoResolver 
     }
 
     @Override
-    public void refreshTrustedRoots() {
+    public boolean refreshTrustedRoots() {
         // Mevcut sertifikaları sakla (başarısız olursa geri yüklemek için)
         List<X509Certificate> previousRoots = new ArrayList<>(trustedRoots.get());
         List<CertificateToken> previousTokens = new ArrayList<>(trustedRootTokens.get());
@@ -74,19 +74,19 @@ public class KamuSMXmlDepoOfflineResolver extends AbstractKamuSMXmlDepoResolver 
         try {
             if (xmlFilePath == null || xmlFilePath.trim().isEmpty()) {
                 logger.warn("Offline KamuSM XML dosya yolu belirtilmemiş. Sertifika yüklenemiyor.");
-                return;
+                return false;
             }
             
             logger.info("KamuSM XML deposu offline olarak yukleniyor: {}", xmlFilePath);
             String xmlBody = loadRepositoryXml();
             if (xmlBody == null || xmlBody.trim().isEmpty()) {
                 logger.warn("KamuSM kok sertifika verisi bos - mevcut liste korunuyor");
-                return;
+                return false;
             }
             List<X509Certificate> certificates = parseCertificates(xmlBody);
             if (certificates.isEmpty()) {
                 logger.warn("KamuSM kok sertifika listesi bos - mevcut liste korunuyor");
-                return;
+                return false;
             }
             List<CertificateToken> tokens = new ArrayList<CertificateToken>(certificates.size());
             for (X509Certificate certificate : certificates) {
@@ -98,6 +98,7 @@ public class KamuSMXmlDepoOfflineResolver extends AbstractKamuSMXmlDepoResolver 
             
             // Trusted certificate source'u da guncelle
             updateTrustedCertificateSource();
+            return true;
             
         } catch (Exception ex) {
             logger.error("KamuSM kok sertifikalarini yukleme basarisiz: {} - mevcut liste korunuyor", ex.getMessage(), ex);
@@ -111,6 +112,7 @@ public class KamuSMXmlDepoOfflineResolver extends AbstractKamuSMXmlDepoResolver 
                 // İlk yükleme başarısız olursa exception fırlat
                 throw new CertificateException("Offline KamuSM sertifika yuklenemedi", ex);
             }
+            return false;
         }
     }
 

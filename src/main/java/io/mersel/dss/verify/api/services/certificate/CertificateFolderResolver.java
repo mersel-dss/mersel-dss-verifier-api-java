@@ -87,7 +87,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
     }
 
     @Override
-    public void refreshTrustedRoots() {
+    public boolean refreshTrustedRoots() {
         // Mevcut sertifikaları sakla (başarısız olursa geri yüklemek için)
         List<X509Certificate> previousRoots = new ArrayList<>(trustedRoots.get());
         List<CertificateToken> previousTokens = new ArrayList<>(trustedRootTokens.get());
@@ -95,7 +95,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
         try {
             if (folderPath == null || folderPath.trim().isEmpty()) {
                 logger.warn("Sertifika klasoru yolu belirtilmemiş. Sertifika yüklenemiyor.");
-                return;
+                return false;
             }
             
             logger.info("Sertifika klasorunden güvenilir kök sertifikalar yükleniyor: {}", folderPath);
@@ -104,13 +104,13 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
             File certFolder = resolveFolderPath(folderPath);
             if (certFolder == null || !certFolder.exists() || !certFolder.isDirectory()) {
                 logger.warn("Sertifika klasoru bulunamadi veya bir dizin degil: {}", folderPath);
-                return;
+                return false;
             }
             
             List<X509Certificate> certificates = loadCertificatesFromFolder(certFolder);
             if (certificates.isEmpty()) {
                 logger.warn("Klasorde sertifika bulunamadi: {}", folderPath);
-                return;
+                return false;
             }
             
             List<CertificateToken> tokens = new ArrayList<CertificateToken>(certificates.size());
@@ -123,6 +123,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
             
             // Trusted certificate source'u da guncelle
             updateTrustedCertificateSource();
+            return true;
             
         } catch (Exception ex) {
             logger.error("Sertifika klasorunden yukleme basarisiz: {} - mevcut liste korunuyor", ex.getMessage(), ex);
@@ -136,6 +137,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
                 // İlk yükleme başarısız olursa exception fırlat
                 throw new CertificateException("Sertifika klasorunden yukleme basarisiz", ex);
             }
+            return false;
         }
     }
 

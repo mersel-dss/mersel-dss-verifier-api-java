@@ -18,9 +18,10 @@ import java.util.List;
  * INDETERMINATE/untrusted döner. Bu yüzden depo <strong>boşsa</strong>
  * pod "hazır değil" sayılmalıdır: readiness grubuna eklenince
  * ({@code management.endpoint.health.group.readiness.include})
- * Kubernetes bu pod'a trafik yönlendirmeyi durdurur ve depo
- * (PostConstruct {@code refreshTrustedRoots} veya cron ile) dolunca
- * otomatik tekrar hazır olur.</p>
+ * Kubernetes bu pod'a trafik yönlendirmeyi durdurur ve depo dolunca
+ * otomatik tekrar hazır olur. Depo boşken
+ * {@code KamusmRootCertificateService#retryWhileEmpty} yüklemeyi
+ * {@code trusted.root.empty-retry-delay-ms} aralığıyla yeniden dener.</p>
  *
  * <p>Bean adı {@code trustedRootStore} — {@code /actuator/health}
  * altında bu anahtarla görünür.</p>

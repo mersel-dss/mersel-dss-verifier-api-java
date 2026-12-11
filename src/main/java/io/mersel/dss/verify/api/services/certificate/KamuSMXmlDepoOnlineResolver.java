@@ -46,7 +46,7 @@ public class KamuSMXmlDepoOnlineResolver extends AbstractKamuSMXmlDepoResolver {
     }
 
     @Override
-    public void refreshTrustedRoots() {
+    public boolean refreshTrustedRoots() {
         // Mevcut sertifikaları sakla (başarısız olursa geri yüklemek için)
         List<X509Certificate> previousRoots = new ArrayList<>(trustedRoots.get());
         List<CertificateToken> previousTokens = new ArrayList<>(trustedRootTokens.get());
@@ -56,12 +56,12 @@ public class KamuSMXmlDepoOnlineResolver extends AbstractKamuSMXmlDepoResolver {
             String xmlBody = loadRepositoryXml();
             if (xmlBody == null || xmlBody.trim().isEmpty()) {
                 logger.warn("KamuSM kok sertifika verisi bos - mevcut liste korunuyor");
-                return;
+                return false;
             }
             List<X509Certificate> certificates = parseCertificates(xmlBody);
             if (certificates.isEmpty()) {
                 logger.warn("KamuSM kok sertifika listesi bos - mevcut liste korunuyor");
-                return;
+                return false;
             }
             List<CertificateToken> tokens = new ArrayList<CertificateToken>(certificates.size());
             for (X509Certificate certificate : certificates) {
@@ -73,6 +73,7 @@ public class KamuSMXmlDepoOnlineResolver extends AbstractKamuSMXmlDepoResolver {
             
             // Trusted certificate source'u da guncelle
             updateTrustedCertificateSource();
+            return true;
             
         } catch (Exception ex) {
             logger.warn("KamuSM kok sertifikalarini yenileme basarisiz: {} - mevcut liste korunuyor", ex.getMessage());
@@ -84,6 +85,7 @@ public class KamuSMXmlDepoOnlineResolver extends AbstractKamuSMXmlDepoResolver {
                 trustedRootTokens.set(Collections.unmodifiableList(previousTokens));
                 logger.info("Onceki sertifikalar geri yuklendi ({} adet)", previousRoots.size());
             }
+            return false;
         }
     }
 

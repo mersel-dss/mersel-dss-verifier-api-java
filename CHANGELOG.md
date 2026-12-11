@@ -7,6 +7,21 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+> **Canlı ortam notu:** Doğrulama kararları değişmez. Yalnız kök sertifika deposunun
+> yüklenme zamanı ve yenileme metriği değişir.
+
+### Fixed
+- Açılışta KamuSM kök deposu indirilemezse (ör. `depo.kamusm.gov.tr`'ye anlık bağlantı
+  zaman aşımı) depo boş kalıyor, readiness DOWN olan pod ertesi gece 03:15 cron'una kadar
+  trafik dışı bekliyordu; rollout'ta yeni pod hazır olmadığı için dağıtım da takılıyordu.
+  Depo boşken kökler `trusted.root.empty-retry-delay-ms` aralığıyla (öntanım 30 sn,
+  `TRUSTED_ROOT_EMPTY_RETRY_DELAY_MS`) yeniden yüklenir; depo doluyken hiçbir şey yapılmaz.
+- Online resolver indirme hatasını yutup önceki listeyi koruduğunda yenileme
+  `mdss_trusted_root_refresh_total{result="success"}` sayılıyor ve son-başarı zamanı
+  ilerliyordu: gece yenilemesi günlerce başarısız olsa `TrustedRootRefreshStale` alarmı
+  çalmazdı. `TrustedRootCertificateResolver.refreshTrustedRoots()` artık yeni liste
+  yüklenip yüklenmediğini döndürür; yüklenmediyse `failure` sayılır.
+
 ## [1.4.0] - 2026-12-09
 
 > **Canlı ortam notu:** Bu sürüm doğrulama kararlarını değiştirmez. TÜBİTAK örnek
