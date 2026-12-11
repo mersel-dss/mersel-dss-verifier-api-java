@@ -284,6 +284,8 @@ Bu klasördeki tüm `.crt`, `.cer`, `.pem` dosyaları güvenilir root sertifika 
 ```properties
 # Her gün saat 03:15'te yenile
 trusted.root.refresh-cron=0 15 3 * * *
+# Depo boşken (açılıştaki yükleme başarısızsa) 30 sn'de bir yeniden dene
+trusted.root.empty-retry-delay-ms=30000
 ```
 
 ## OCSP ve CRL Doğrulaması

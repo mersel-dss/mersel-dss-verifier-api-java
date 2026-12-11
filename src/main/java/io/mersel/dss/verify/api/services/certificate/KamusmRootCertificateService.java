@@ -77,11 +77,17 @@ public class KamusmRootCertificateService {
 
     @Scheduled(cron = "${trusted.root.refresh-cron:0 15 3 * * *}")
     public void refreshTrustedRoots() {
+        boolean loaded;
         try {
-            resolver.refreshTrustedRoots();
+            loaded = resolver.refreshTrustedRoots();
         } catch (RuntimeException e) {
             recordRefreshMetric(false, -1);
             throw e;
+        }
+        if (!loaded) {
+            // Önceki liste korundu: son-başarı zamanı ilerlemez, bayatlık alarmı çalışır.
+            recordRefreshMetric(false, -1);
+            return;
         }
         // Başarılı refresh: aktif sertifika sayısını + son-başarı zaman
         // damgasını gauge'lara yaz. Sayım metric hesabı için best-effort;
@@ -94,6 +100,29 @@ public class KamusmRootCertificateService {
             // sayım alınamadıysa gauge eski değerinde kalır
         }
         recordRefreshMetric(true, count);
+    }
+
+    /**
+     * Güven deposu boşken kökleri yeniden yükler; doluyken hiçbir şey yapmaz.
+     *
+     * <p>Açılıştaki yükleme başarısız olursa (ör. KamuSM'ye anlık erişilemedi)
+     * depo boş kalır ve readiness DOWN olur. Gece cron'unu beklemek pod'u
+     * saatlerce trafik dışı bırakırdı; bu görev erişim döner dönmez depoyu
+     * doldurur.</p>
+     */
+    @Scheduled(initialDelayString = "${trusted.root.empty-retry-delay-ms:30000}",
+            fixedDelayString = "${trusted.root.empty-retry-delay-ms:30000}")
+    public void retryWhileEmpty() {
+        List<X509Certificate> roots = resolver.getTrustedRoots();
+        if (roots != null && !roots.isEmpty()) {
+            return;
+        }
+        try {
+            refreshTrustedRoots();
+        } catch (RuntimeException e) {
+            // Offline / klasör resolver'ları ilk yükleme hatasında fırlatır; bir sonraki tur yeniden dener.
+            logger.warn("Bos guven deposu yeniden yuklenemedi: {}", e.getMessage());
+        }
     }
 
     private void recordRefreshMetric(boolean success, int certificateCount) {

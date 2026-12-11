@@ -13,9 +13,12 @@ import java.util.List;
 public interface TrustedRootCertificateResolver {
     
     /**
-     * Güvenilir kök sertifikaları yükler ve cache'ler
+     * Güvenilir kök sertifikaları yükler ve cache'ler.
+     *
+     * @return yeni liste yüklendiyse {@code true}; yükleme başarısız olup
+     *         önceki liste korunduysa (ya da liste hiç yoksa) {@code false}
      */
-    void refreshTrustedRoots();
+    boolean refreshTrustedRoots();
     
     /**
      * Cache'lenmiş güvenilir kök sertifikaları döndürür
