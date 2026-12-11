@@ -7,6 +7,8 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-11
+
 > **Canlı ortam notu:** Doğrulama kararları değişmez. Yalnız kök sertifika deposunun
 > yüklenme zamanı ve yenileme metriği değişir.
 
