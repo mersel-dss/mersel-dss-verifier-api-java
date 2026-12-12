@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -44,7 +45,10 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
     @Autowired
     private VerificationConfiguration config;
 
-    private CommonTrustedCertificateSource trustedCertificateSource;
+    private volatile CommonTrustedCertificateSource trustedCertificateSource;
+
+    /** addTrustedCertificate ile çalışma anında eklenenler; kaynak yeniden kurulurken korunur. */
+    private final List<CertificateToken> runtimeCertificates = new CopyOnWriteArrayList<>();
 
     static {
         Security.addProvider(new BouncyCastleProvider());
@@ -215,39 +219,48 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
     }
 
     /**
-     * Trusted certificate source'u gunceller
+     * Güvenilir sertifika kaynağını baştan kurar ve tek atamayla yerine koyar.
+     *
+     * <p>Eskiden mevcut kaynağa yalnız ekleme yapılıyordu: listeden çıkarılan bir kök, uygulama
+     * yeniden başlayana kadar güvenilir kalıyordu. Kaynak artık her başarılı yenilemede güncel
+     * kökler, sertifika deposu, özel kök ve çalışma anında eklenenlerden yeniden kurulur.
+     * Okuyanlar ya eski ya yeni kaynağı görür, yarım kurulmuş olanı görmez.</p>
      */
-    private void updateTrustedCertificateSource() {
-        if (trustedCertificateSource == null) {
-            trustedCertificateSource = new CommonTrustedCertificateSource();
-        }
-        
+    private synchronized void updateTrustedCertificateSource() {
+        CommonTrustedCertificateSource next = new CommonTrustedCertificateSource();
+
         // Klasörden yüklenen sertifikaları ekle
         int folderCount = 0;
         for (CertificateToken token : trustedRootTokens.get()) {
-            trustedCertificateSource.addCertificate(token);
+            next.addCertificate(token);
             folderCount++;
         }
         logger.info("Added {} certificates from folder to trusted source", folderCount);
-        
+
         // Sertifika deposunu yukle (opsiyonel)
         if (config != null) {
-            loadCertificateStore();
+            loadCertificateStore(next);
         }
-        
+
         // Custom root sertifika varsa yukle
         if (config != null && config.getCustomRootCertPath() != null && !config.getCustomRootCertPath().isEmpty()) {
-            loadCustomRootCertificates();
+            loadCustomRootCertificates(next);
         }
-        
-        logger.info("Trusted certificate source updated with {} certificates", 
-            trustedCertificateSource.getCertificates().size());
+
+        for (CertificateToken token : runtimeCertificates) {
+            next.addCertificate(token);
+        }
+
+        int removed = TrustedSourceChanges.logRemoved(logger, trustedCertificateSource, next);
+        trustedCertificateSource = next;
+        logger.info("Trusted certificate source updated with {} certificates ({} removed)",
+            next.getCertificates().size(), removed);
     }
 
     /**
      * Sertifika deposunu yükler (opsiyonel)
      */
-    private void loadCertificateStore() {
+    private void loadCertificateStore(CommonTrustedCertificateSource target) {
         if (config == null) {
             return;
         }
@@ -274,7 +287,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
                 String alias = aliases.nextElement();
                 if (keyStore.isCertificateEntry(alias)) {
                     X509Certificate cert = (X509Certificate) keyStore.getCertificate(alias);
-                    trustedCertificateSource.addCertificate(new CertificateToken(cert));
+                    target.addCertificate(new CertificateToken(cert));
                     count++;
                 }
             }
@@ -290,7 +303,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
     /**
      * Özel root sertifikaları yükler
      */
-    private void loadCustomRootCertificates() {
+    private void loadCustomRootCertificates(CommonTrustedCertificateSource target) {
         String customCertPath = config.getCustomRootCertPath();
         
         try {
@@ -300,7 +313,7 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
                 java.security.cert.CertificateFactory cf = 
                     java.security.cert.CertificateFactory.getInstance("X.509");
                 X509Certificate cert = (X509Certificate) cf.generateCertificate(is);
-                trustedCertificateSource.addCertificate(new CertificateToken(cert));
+                target.addCertificate(new CertificateToken(cert));
                 logger.info("Loaded custom root certificate: {}", cert.getSubjectDN());
             }
             
@@ -322,18 +335,25 @@ public class CertificateFolderResolver implements TrustedRootCertificateResolver
 
     @Override
     public CommonTrustedCertificateSource getTrustedCertificateSource() {
-        if (trustedCertificateSource == null) {
+        CommonTrustedCertificateSource source = trustedCertificateSource;
+        if (source == null) {
             updateTrustedCertificateSource();
+            source = trustedCertificateSource;
         }
-        return trustedCertificateSource;
+        return source;
     }
 
+    /**
+     * Sertifikayı güvenilir kaynağa ekler. Sonraki yenilemelerde de korunur.
+     */
     @Override
-    public void addTrustedCertificate(CertificateToken certificate) {
+    public synchronized void addTrustedCertificate(CertificateToken certificate) {
+        runtimeCertificates.add(certificate);
         if (trustedCertificateSource == null) {
-            trustedCertificateSource = new CommonTrustedCertificateSource();
+            updateTrustedCertificateSource();
+        } else {
+            trustedCertificateSource.addCertificate(certificate);
         }
-        trustedCertificateSource.addCertificate(certificate);
         logger.info("Added trusted certificate: {}", certificate.getSubject());
     }
 

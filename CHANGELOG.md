@@ -7,7 +7,17 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+> **Canlı ortam notu:** Yalnız KamuSM listesinden (ya da kök klasöründen) çıkarılan kökleri
+> etkiler: bunlar artık bir sonraki başarılı yenilemede güvenilir olmaktan çıkar.
+
 ### Fixed
+- Kök sertifika yenilemesi güvenilir kaynağa yalnız ekleme yapıyordu: KamuSM listesinden
+  çıkarılan (ör. süresi dolan ya da iptal edilen) bir kök, uygulama yeniden başlayana kadar
+  güvenilir kalıyordu. Kaynak artık her başarılı yenilemede güncel kökler, sertifika deposu
+  (`CERTSTORE_PATH`), özel kök ve çalışma anında eklenen sertifikalardan baştan kurulur ve
+  tek atamayla yerine konur; listeden çıkan her kök `WARN` olarak loglanır. Yenileme
+  başarısızsa önceki kaynak olduğu gibi kalır. Aynı düzeltme kök klasörü çözümleyicisinde
+  (`certificate-folder`) de geçerlidir.
 - PR'lardaki CHANGELOG kontrolü (`scripts/check-changelog-updated.sh`), mevcut `[Unreleased]`
   başlığının altına giriş ekleyen PR'ları da "bölüme yeni satır eklenmemiş" diyerek reddediyordu:
   başlık diff'te yalnız `+`/`-` ile başlayan satır olarak aranıyordu, oysa mevcut başlık bağlam

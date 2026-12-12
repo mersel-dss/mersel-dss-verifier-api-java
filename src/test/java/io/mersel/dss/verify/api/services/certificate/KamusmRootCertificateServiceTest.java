@@ -21,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Boş güven deposunun yeniden yüklenmesi ve yenileme metriğinin sonucu doğru yazması.
+ * Boş güven deposunun yeniden yüklenmesi, yenileme metriğinin sonucu doğru yazması ve
+ * listeden çıkan köklerin güvenilir kaynaktan düşmesi.
  */
 class KamusmRootCertificateServiceTest {
 
@@ -114,5 +115,72 @@ class KamusmRootCertificateServiceTest {
 
         assertFalse(online.refreshTrustedRoots());
         assertTrue(online.getTrustedRoots().isEmpty());
+    }
+
+    @Test
+    void rootRemovedFromRepositoryIsNoLongerTrusted(@TempDir Path dir) throws Exception {
+        CertificateToken kept = RequestTrustFactoryTest.certificate("Kalan");
+        CertificateToken removed = RequestTrustFactoryTest.certificate("Cikarilan");
+        CertificateToken runtime = RequestTrustFactoryTest.certificate("Elle");
+        Path xml = dir.resolve("SertifikaDeposu.xml");
+        writeDepot(xml, kept, removed);
+        KamuSMXmlDepoOnlineResolver online = new KamuSMXmlDepoOnlineResolver(
+                new RestTemplateBuilder(), new DefaultResourceLoader(), xml.toUri().toString());
+
+        assertTrue(online.refreshTrustedRoots());
+        online.addTrustedCertificate(runtime);
+        assertTrue(online.isTrusted(removed));
+
+        writeDepot(xml, kept);
+        assertTrue(online.refreshTrustedRoots());
+
+        assertFalse(online.isTrusted(removed), "listeden çıkan kök güvenilir kalmamalı");
+        assertTrue(online.isTrusted(kept));
+        assertTrue(online.isTrusted(runtime), "çalışma anında eklenen sertifika korunmalı");
+        assertEquals(2, online.getTrustedCertificateSource().getCertificates().size());
+    }
+
+    @Test
+    void failedRefreshKeepsTrustedSource(@TempDir Path dir) throws Exception {
+        CertificateToken root = RequestTrustFactoryTest.certificate("Korunan");
+        Path xml = dir.resolve("SertifikaDeposu.xml");
+        writeDepot(xml, root);
+        KamuSMXmlDepoOnlineResolver online = new KamuSMXmlDepoOnlineResolver(
+                new RestTemplateBuilder(), new DefaultResourceLoader(), xml.toUri().toString());
+        assertTrue(online.refreshTrustedRoots());
+
+        Files.delete(xml);
+
+        assertFalse(online.refreshTrustedRoots());
+        assertTrue(online.isTrusted(root), "indirme başarısızsa önceki kaynak korunmalı");
+    }
+
+    @Test
+    void certificateRemovedFromFolderIsNoLongerTrusted(@TempDir Path dir) throws Exception {
+        CertificateToken kept = RequestTrustFactoryTest.certificate("KlasordeKalan");
+        CertificateToken removed = RequestTrustFactoryTest.certificate("KlasordenCikan");
+        Files.write(dir.resolve("kalan.crt"), kept.getEncoded());
+        Path removedFile = dir.resolve("cikan.crt");
+        Files.write(removedFile, removed.getEncoded());
+        CertificateFolderResolver folder = new CertificateFolderResolver(new DefaultResourceLoader(), dir.toString());
+
+        assertTrue(folder.refreshTrustedRoots());
+        assertTrue(folder.isTrusted(removed));
+
+        Files.delete(removedFile);
+        assertTrue(folder.refreshTrustedRoots());
+
+        assertFalse(folder.isTrusted(removed), "klasörden silinen sertifika güvenilir kalmamalı");
+        assertTrue(folder.isTrusted(kept));
+    }
+
+    private static void writeDepot(Path xml, CertificateToken... roots) throws Exception {
+        StringBuilder body = new StringBuilder("<depo>");
+        for (CertificateToken root : roots) {
+            body.append("<koksertifika><mValue>")
+                    .append(Base64.getMimeEncoder().encodeToString(root.getEncoded()))
+                    .append("</mValue></koksertifika>");
+        }
+        Files.write(xml, body.append("</depo>").toString().getBytes(StandardCharsets.UTF_8));
     }
 }
