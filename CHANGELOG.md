@@ -7,6 +7,8 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-12
+
 > **Canlı ortam notu:** Yalnız KamuSM listesinden (ya da kök klasöründen) çıkarılan kökleri
 > etkiler: bunlar artık bir sonraki başarılı yenilemede güvenilir olmaktan çıkar.
 
