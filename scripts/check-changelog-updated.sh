@@ -117,13 +117,28 @@ EOF
 fi
 
 # CHANGELOG.md degismis ama [Unreleased] bolumune mi eklendi?
-UNRELEASED_DIFF=$(git diff "${BASE_REF}..${HEAD_REF}" -- CHANGELOG.md | awk '
-    /^@@/      { in_hunk = 1; in_unreleased_zone = 0; next }
-    /^[+\-] ## \[Unreleased\]/ { in_unreleased_zone = 1; next }
-    /^[+\-] ## \[/             { in_unreleased_zone = 0 }
-    in_unreleased_zone && /^[+][^+]/ { print; found = 1 }
-    END { exit (found ? 0 : 1) }
-' || true)
+#
+# Diff hunk'larini ayristirmak yerine iki ucun [Unreleased] bolumlerini
+# karsilastiriyoruz. Mevcut basligin altina eklenen satirlarda baslik diff'te
+# ya baglam satiri olarak (' ## [Unreleased]') gorunur ya da hunk'in disinda
+# kalir; eski awk yalniz '+'/'-' ile baslayan baslik satirini ariyordu ve bu
+# yuzden dogru guncellenmis PR'lari da reddediyordu.
+unreleased_section() { # ref → [Unreleased] bolumunun satirlari (baslik haric)
+    git show "$1:CHANGELOG.md" 2>/dev/null | awk '
+        /^## \[Unreleased\]/ { in_section = 1; next }
+        /^## \[/             { in_section = 0 }
+        in_section           { print }
+    ' || true
+}
+
+# HEAD'in [Unreleased] bolumunde olup BASE'inkinde olmayan satirlar.
+# Bos satirlar ve yalniz alt baslik ('### Fixed' gibi) olan satirlar giris sayilmaz.
+# comm ve sort ayni siralamayi kullanmali; Turkce karakterlerde yerel ayar farki olmasin diye C.
+UNRELEASED_DIFF=$(LC_ALL=C comm -13 \
+    <(unreleased_section "$BASE_REF" | LC_ALL=C sort -u) \
+    <(unreleased_section "$HEAD_REF" | LC_ALL=C sort -u) \
+    | grep -vE '^[[:space:]]*$|^#' \
+    || true)
 
 if [[ -z "$UNRELEASED_DIFF" ]]; then
     cat >&2 <<EOF

@@ -7,6 +7,13 @@ ve bu proje [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) kul
 
 ## [Unreleased]
 
+### Fixed
+- PR'lardaki CHANGELOG kontrolü (`scripts/check-changelog-updated.sh`), mevcut `[Unreleased]`
+  başlığının altına giriş ekleyen PR'ları da "bölüme yeni satır eklenmemiş" diyerek reddediyordu:
+  başlık diff'te yalnız `+`/`-` ile başlayan satır olarak aranıyordu, oysa mevcut başlık bağlam
+  satırı olarak görünür ya da hunk'ın dışında kalır. Kontrol artık iki ucun `[Unreleased]`
+  bölümlerini karşılaştırır; boş satırlar ve yalnız alt başlık (`### Fixed` gibi) giriş sayılmaz.
+
 ## [1.4.1] - 2026-12-11
 
 > **Canlı ortam notu:** Doğrulama kararları değişmez. Yalnız kök sertifika deposunun
